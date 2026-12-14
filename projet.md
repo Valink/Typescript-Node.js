@@ -147,9 +147,11 @@ erDiagram
 {
   "code": "K7Q2ZP",
   "quizId": 1,
+  "quizTitle": "Les bases du web",
   "hostId": 1,
   "startedAt": "2026-12-17T14:05:00Z",
   "endedAt": "2026-12-17T14:12:30Z",
+  "questions": [{ "id": 3, "text": "Quel code HTTP signifie « ressource créée » ?" }],
   "players": [{ "nickname": "Alice", "score": 2840 }],
   "answers": [
     { "questionId": 3, "nickname": "Alice", "choiceId": 11, "correct": true, "timeMs": 2150, "points": 946 }
@@ -188,16 +190,14 @@ Une seule connexion WebSocket sur `/ws`. Chaque message est un objet JSON avec u
 
 ```ts
 // shared/src/types.ts (extrait)
-export type PublicChoice = { id: number; label: string };
-
-export type PublicQuestion = {
+export interface PublicQuestion {
   id: number;
   text: string;
-  choices: PublicChoice[]; // jamais is_correct ici !
-  endsAt: number;          // horodatage en ms
-};
+  timeLimitS: number;
+  choices: { id: number; label: string }[]; // jamais isCorrect ici !
+}
 
-export type LeaderboardEntry = { nickname: string; score: number };
+export interface LeaderboardEntry { nickname: string; score: number }
 
 export type ClientMessage =
   | { type: 'join'; code: string; nickname: string }
@@ -206,14 +206,24 @@ export type ClientMessage =
   | { type: 'answer'; questionId: number; choiceId: number };
 
 export type ServerMessage =
-  | { type: 'joined'; players: string[] }
+  | { type: 'joined'; code: string; quizTitle: string; players: string[] }
   | { type: 'player-joined'; nickname: string }
-  | { type: 'question'; question: PublicQuestion; index: number; total: number }
+  | { type: 'player-left'; nickname: string }
+  | { type: 'question'; question: PublicQuestion; index: number; total: number; remainingMs: number }
   | { type: 'answer-received' }
-  | { type: 'question-end'; correctChoiceId: number; leaderboard: LeaderboardEntry[] }
+  | { type: 'answer-count'; count: number; total: number } // pour l'animateur
+  | {
+      type: 'question-end';
+      correctChoiceId: number;
+      leaderboard: LeaderboardEntry[];
+      you?: { points: number; score: number; rank: number }; // pour chaque joueur
+      isLast: boolean;
+    }
   | { type: 'game-end'; leaderboard: LeaderboardEntry[] }
   | { type: 'error'; message: string };
 ```
+
+Le serveur envoie le **temps restant** (`remainingMs`) plutôt qu'une heure de fin : l'horloge d'un téléphone peut avoir plusieurs secondes d'écart avec celle du serveur.
 
 Grâce au champ `type`, un `switch (message.type)` donne à TypeScript le type exact de chaque branche, et l'oubli d'un cas peut être détecté à la compilation.
 

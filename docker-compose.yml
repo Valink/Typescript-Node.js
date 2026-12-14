@@ -1,6 +1,8 @@
 # Bases de données du projet Quiz Arène
 # Lancer : docker compose up -d     Arrêter : docker compose down
 # Repartir de zéro (efface les données) : docker compose down -v
+# Port déjà pris sur votre poste ? Changez-le : MONGO_PORT=27018 docker compose up -d
+# (ou POSTGRES_PORT=5433), puis adaptez MONGO_URL / DATABASE_URL dans back/.env
 
 services:
   postgres:
@@ -10,7 +12,7 @@ services:
       POSTGRES_PASSWORD: quiz
       POSTGRES_DB: quiz_arene
     ports:
-      - "5432:5432"
+      - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - pg-data:/var/lib/postgresql/data
       # Exécuté une seule fois, à la création du volume
@@ -23,7 +25,7 @@ services:
   mongo:
     image: mongo:8
     ports:
-      - "27017:27017"
+      - "${MONGO_PORT:-27017}:27017"
     volumes:
       - mongo-data:/data/db
 

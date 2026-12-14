@@ -1,0 +1,11 @@
+{
+  "name": "@quiz-arene/shared",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/types.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  }
+}

@@ -111,7 +111,7 @@ Le cours alterne des séquences courtes, toujours dans le même ordre :
 | Horaire | Contenu | Format |
 | --- | --- | --- |
 | 9 h 00 | Quiz d'échauffement joué sur l'application d'un groupe volontaire | Jeu |
-| 9 h 15 | Authentification : sessions contre JWT, hachage des mots de passe (argon2), durée de vie d'un jeton | Cours |
+| 9 h 15 | Authentification : sessions contre JWT, hachage des mots de passe (scrypt, intégré à Node.js), durée de vie d'un jeton | Cours |
 | 9 h 45 | Démonstration : `POST /api/auth/register`, `POST /api/auth/login`, middleware `requireAuth` | Codage en direct |
 | 10 h 15 | Projet : protéger le back-office ; chaque animateur ne voit et ne modifie que ses quiz (403 sinon) | Groupes |
 | 11 h 15 | Sécurité express : `helmet`, limitation de débit, secrets dans `.env`, `npm audit`. Petit jeu « trouve la faille » sur un code fourni | Atelier |
@@ -174,6 +174,48 @@ Le cours alterne des séquences courtes, toujours dans le même ordre :
 | [projet.md](projet.md) | Sujet du projet, jalons, contrat d'API, grille d'évaluation |
 | [docker-compose.yml](docker-compose.yml) | PostgreSQL, MongoDB et une interface d'administration (Adminer) |
 | [db/init.sql](db/init.sql) | Schéma PostgreSQL et données de test |
+| `shared/`, `back/`, `front/` | Solution de référence complète de Quiz Arène |
+| [AGENTS.md](AGENTS.md) | Consignes pour l'IA de code, exemple à montrer le jour 1 |
+
+## Solution de référence
+
+Le dépôt contient une version complète et testée de Quiz Arène. Elle sert à la démonstration du premier matin et de corrigé, ou de base pour préparer le code de chaque séquence.
+
+**Lancer l'application** (Node.js 24 ou plus, Docker Desktop démarré)
+
+```bash
+npm install
+docker compose up -d
+npm run dev
+```
+
+* Back-office : http://localhost:5173/admin.html, avec le compte de démo `animateur@exemple.fr` / `motdepasse`
+* Joueurs : http://localhost:5173, ou depuis un téléphone sur le même Wi-Fi, avec l'adresse « Network » qu'affiche Vite
+* Adminer (exploration de PostgreSQL) : http://localhost:8080
+
+Si un port est déjà pris sur le poste (un MongoDB ou un PostgreSQL installé en local, par exemple), lancez Docker sur un autre port et indiquez-le au back dans `back/.env` (modèle : `back/.env.example`) :
+
+```bash
+MONGO_PORT=27018 docker compose up -d
+```
+
+**Autres commandes**
+
+| Commande | Effet |
+| --- | --- |
+| `npm test` | Tests du back (`node:test`) : score, règles de partie, API et partie complète en WebSocket. Les tests d'API sont ignorés si PostgreSQL n'est pas lancé |
+| `npm run typecheck` | Vérification des types de `shared`, `back` et `front` |
+| `npm run lint` / `npm run format` | Linter et formateur (Biome) |
+| `npm run build` puis `NODE_ENV=production npm start` | Le back sert aussi le front compilé, sur http://localhost:3000 |
+
+**Choix techniques à commenter avec les apprenants**
+
+* Le back exécute directement les fichiers `.ts` : Node.js retire les types, sans étape de compilation. `tsc --noEmit` vérifie les types à part.
+* `shared/` ne contient que des types, importés avec `import type` : ils disparaissent à l'exécution, mais le compilateur vérifie le front et le back contre le même contrat.
+* Les schémas Zod sont reliés aux types partagés par `satisfies z.ZodType<…>`.
+* La classe `Game` ne connaît ni WebSocket ni base de données : on la teste avec une horloge simulée, sans réseau et sans attendre.
+* Le front crée le DOM avec une petite fonction `h()`, sans `innerHTML` : un pseudo comme `<b>Zoé</b>` s'affiche tel quel.
+* Les mots de passe sont hachés avec `scrypt` de `node:crypto` : aucune dépendance native à compiler sur les postes Windows.
 
 ## Ressources
 

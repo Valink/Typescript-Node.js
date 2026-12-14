@@ -39,15 +39,17 @@ CREATE INDEX ON questions (quiz_id);
 CREATE INDEX ON choices (question_id);
 
 -- Données de test ------------------------------------------------------------
--- Le hash ci-dessous est un exemple non valide : créez vos comptes de test
--- avec POST /api/auth/register une fois l'authentification écrite (jour 3).
+-- Compte de démonstration : animateur@exemple.fr / motdepasse
+-- Hash scrypt produit par back/src/passwords.ts (format scrypt$<sel>$<hash>).
 
 INSERT INTO users (email, password_hash, display_name) VALUES
-  ('animateur@exemple.fr', 'a-remplacer-par-un-hash-argon2', 'Animateur de test');
+  ('animateur@exemple.fr',
+   'scrypt$fmbwbpJgPiPr33mnQLglBg==$kE8Nn+u/iFMbK/nU5J6A30uOyyVnsf0nzcDtQftMV3SP7pVSif7co1/fOTyhdqMjurDI5WUy1Arlh4WinZVY9w==',
+   'Animateur de démo');
 
 INSERT INTO quizzes (owner_id, title, description) VALUES
   (1, 'Les bases du web', 'HTTP, JSON et navigateur'),
-  (1, 'TypeScript express', 'Cinq questions pour s''échauffer');
+  (1, 'TypeScript express', 'Deux questions pour s''échauffer');
 
 INSERT INTO questions (quiz_id, position, text, time_limit_s) VALUES
   (1, 1, 'Quel code HTTP signifie « ressource créée » ?', 20),

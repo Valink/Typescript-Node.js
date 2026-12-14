@@ -1,0 +1,28 @@
+{
+  "name": "quiz-arene",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "shared",
+    "back",
+    "front"
+  ],
+  "scripts": {
+    "dev": "concurrently -n back,front -c blue,magenta \"npm run dev -w back\" \"npm run dev -w front\"",
+    "build": "npm run build -w front",
+    "start": "npm start -w back",
+    "test": "npm test -w back",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "biome check .",
+    "format": "biome check --write ."
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
+    "@types/node": "^24.19.5",
+    "concurrently": "^10.1.0",
+    "typescript": "^7.0.2"
+  }
+}
