@@ -24,6 +24,10 @@
   });
   $effect(() => () => socket.disconnect());
 
+  // « localhost » ne mène nulle part depuis un téléphone : on affiche alors l'adresse du poste sur le Wi-Fi.
+  const isLocal = ['localhost', '127.0.0.1'].includes(location.hostname);
+  const joinUrls = isLocal && __LAN_URLS__.length > 0 ? __LAN_URLS__ : [location.origin];
+
   async function next() {
     const res = await socket.emitWithAck('next');
     if (!res.ok) error = res.error;
@@ -55,7 +59,7 @@
       {answer === undefined ? 'Afficher la réponse' : 'Suivant'}
     </button>
   {:else}
-    <p class="text-lg">Rejoignez sur <strong>{location.origin}</strong> avec le code</p>
+    <p class="text-lg">Rejoignez sur <strong>{joinUrls.join(' ou ')}</strong> avec le code</p>
     <p class="my-4 text-7xl font-black tracking-widest text-violet-600">{code}</p>
     <h2 class="text-xl font-bold">{players.length} joueur(s)</h2>
     <ul class="my-4 flex flex-wrap justify-center gap-2">

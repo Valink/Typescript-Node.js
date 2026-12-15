@@ -17,6 +17,8 @@ export default defineConfig(
   {
     files: ['**/*.svelte', '**/*.svelte.ts'],
     languageOptions: { parserOptions: { parser: ts.parser } },
+    // TypeScript (svelte-check) vérifie déjà les noms non déclarés, y compris les globales de vite.config.ts
+    rules: { 'no-undef': 'off' },
   },
   {
     // Les variables préfixées par _ sont volontairement inutilisées (ex. : `_next` d'un middleware d'erreurs).
