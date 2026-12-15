@@ -1,321 +1,270 @@
-# Projet : Quiz Arène
+# Projet : Quiz Arena
 
-Un jeu de quiz multijoueur en temps réel. Un animateur crée ses quiz dans un back-office, lance une partie et projette un code à l'écran. Les joueurs rejoignent la partie depuis leur téléphone, répondent le plus vite possible, et le classement s'affiche en direct après chaque question.
+Un jeu de quiz multijoueur en temps réel. Un animateur crée ses quiz dans un back-office, lance une partie et projette un code à l'écran. Les joueurs rejoignent la partie depuis leur téléphone et répondent à chaque question. L'animateur affiche ensuite la bonne réponse et le classement.
+
+Le sujet vise une **tranche verticale** : la plus petite application qui traverse toutes les technologies du cours, de l'écran jusqu'à la base. Chaque fonctionnalité est volontairement minimale ; les améliorations sont en [bonus](#bonus).
 
 **Pourquoi ce sujet**
 
-* Il couvre tout le programme : TypeScript, API REST, deux bases de données, authentification, temps réel.
-* Il se teste à plusieurs, pour de vrai : une partie n'a de sens qu'avec des joueurs, donc les groupes jouent aux quiz des autres.
-* Il se découpe naturellement entre les membres d'un groupe (back-office, front-office, API, temps réel), ce qui oblige à travailler sur un même dépôt avec Git.
+* Il couvre tout le programme : TypeScript, API REST, PostgreSQL, MongoDB, authentification, temps réel.
+* Il se teste à plusieurs, pour de vrai : les groupes jouent aux quiz des autres.
+* Il se découpe naturellement entre les membres d'un groupe (back-office, écran joueur, API, temps réel).
 * Il finit en tournoi le dernier après-midi.
 
 ## Fonctionnalités
 
-### Animateur (back-office)
-
-| # | En tant qu'animateur, je veux… | Niveau |
+| # | Fonctionnalité | Technologie travaillée |
 | --- | --- | --- |
-| A1 | créer un compte et me connecter | Obligatoire |
-| A2 | lister, créer, renommer et supprimer mes quiz | Obligatoire |
-| A3 | ajouter, modifier, réordonner et supprimer les questions d'un quiz (2 à 4 choix, une bonne réponse, une durée) | Obligatoire |
-| A4 | lancer une partie et obtenir un code à 6 caractères | Obligatoire |
-| A5 | voir les joueurs arriver, puis passer d'une question à l'autre | Obligatoire |
-| A6 | consulter l'historique de mes parties et le classement final de chacune | Attendu |
-| A7 | voir, pour chaque question, le taux de bonnes réponses | Attendu |
+| A1 | L'animateur crée un compte et se connecte | JWT, hachage de mot de passe, PostgreSQL |
+| A2 | Il liste, crée, renomme et supprime ses quiz | REST : GET, POST, PATCH, DELETE |
+| A3 | Il ajoute, remplace et supprime des questions (2 à 4 choix, une bonne réponse) | REST : POST, PUT, DELETE ; validation Zod |
+| A4 | Il lance une partie et obtient un code à 6 caractères | Partie en mémoire côté serveur |
+| A5 | Il voit les joueurs arriver, affiche chaque question, puis la réponse et le classement | Socket.IO : rooms, diffusion |
+| A6 | Il consulte l'historique de ses parties | MongoDB **ou** fichier plat |
+| J1 | Le joueur rejoint une partie avec le code et un pseudo, sans compte | Socket.IO : accusé de réception |
+| J2 | Il répond une fois par question et voit s'il a eu juste | Règles métier dans le domaine |
+| J3 | Il voit le classement après chaque question et à la fin | Svelte, Tailwind |
 
-### Joueur (front-office)
+**Règles du jeu, au plus simple.** Pas de minuteur : l'animateur fait avancer la partie avec un bouton. Une bonne réponse vaut 1 point. Un pseudo ne peut pas être pris deux fois dans une partie. Les parties en cours vivent en mémoire et sont enregistrées dans l'historique à la fin.
 
-| # | En tant que joueur, je veux… | Niveau |
-| --- | --- | --- |
-| J1 | rejoindre une partie avec un code et un pseudo, sans créer de compte | Obligatoire |
-| J2 | voir la question, les choix et le temps restant | Obligatoire |
-| J3 | répondre une seule fois par question | Obligatoire |
-| J4 | savoir si j'ai eu juste et voir le classement après chaque question | Obligatoire |
-| J5 | voir le podium final | Attendu |
-| J6 | retrouver ma partie si je recharge la page | Bonus |
+## Stack
 
-**Règle de score.** Une bonne réponse rapporte entre 500 et 1 000 points selon la vitesse : `500 + 500 × (temps restant / durée)`, arrondi à l'entier. Une mauvaise réponse ou une absence de réponse rapporte 0.
+| Brique | Choix |
+| --- | --- |
+| Langage | TypeScript strict partout (TypeScript 6 : les outils ESLint et svelte-check ne gèrent pas encore TypeScript 7) |
+| Back | Node.js 24+, Express 5, Zod, Swagger UI, Socket.IO, `pg`, `mongodb`, `jose` |
+| Front | Svelte 5, Tailwind CSS 4, Vite, `socket.io-client` |
+| Données | PostgreSQL et MongoDB via `docker-compose.yml`, ou un fichier plat à la place de MongoDB |
+| Qualité | ESLint + Prettier, `node:test`, `svelte-check` ; tests manuels de l'API avec Bruno et REST Client (`api-tests/`) |
 
-## Architecture
+## Architecture hexagonale
+
+L'idée : le **cœur** de l'application (règles du jeu, cas d'utilisation) ne dépend d'aucune technologie. Il déclare ce dont il a besoin sous forme d'interfaces, les **ports**. Des **adaptateurs** branchent les technologies sur ces ports : Express et Socket.IO d'un côté (ce qui appelle l'application), PostgreSQL, MongoDB, fichiers, scrypt et JWT de l'autre (ce que l'application appelle). Un seul fichier, la **racine de composition**, choisit les adaptateurs.
 
 ```mermaid
 flowchart LR
-  subgraph Navigateur
-    BO[Back-office<br/>animateur]
-    FO[Front-office<br/>joueur]
+  subgraph entree [Adaptateurs d'entrée]
+    HTTP[HTTP<br/>Express + Zod + Swagger]
+    RT[Temps réel<br/>Socket.IO]
   end
-  subgraph back [Serveur Node.js]
-    API[API REST<br/>Express 5]
-    WS[Serveur WebSocket<br/>ws]
-    MEM[(Parties en cours<br/>en mémoire)]
+  subgraph coeur [Cœur]
+    APP[application/<br/>auth, quizzes, games]
+    DOM[domain/<br/>Game, AppError]
+    PORTS{{ports.ts<br/>interfaces}}
   end
-  PG[(PostgreSQL<br/>comptes, quiz, questions)]
-  MG[(MongoDB<br/>historique des parties)]
-
-  BO -- HTTP + JWT --> API
-  BO -- WebSocket --> WS
-  FO -- WebSocket --> WS
-  API --> PG
-  WS --> MEM
-  WS -- fin de partie --> MG
-  API --> MG
+  subgraph sortie [Adaptateurs de sortie]
+    PG[(PostgreSQL)]
+    MG[(MongoDB)]
+    FILE[(Fichier JSON Lines)]
+    SEC[scrypt + JWT]
+  end
+  HTTP --> APP
+  RT --> APP
+  APP --> DOM
+  APP --> PORTS
+  PG -. implémente .-> PORTS
+  MG -. implémente .-> PORTS
+  FILE -. implémente .-> PORTS
+  SEC -. implémente .-> PORTS
 ```
 
-**Pourquoi deux bases ?** Les comptes, quiz, questions et choix sont des données relationnelles, liées par des clés étrangères, qu'on modifie souvent : PostgreSQL. Une partie terminée est un bloc qu'on écrit une fois et qu'on relit en entier (joueurs, réponses, scores), dont la forme peut évoluer : un document MongoDB.
-
-**Pourquoi garder les parties en cours en mémoire ?** Une partie dure quelques minutes et chaque réponse doit être traitée en quelques millisecondes. Une `Map` dans le processus Node.js suffit ; on l'écrit dans MongoDB à la fin.
-
-### Structure du dépôt
+La règle se vérifie en lisant les imports : `domain/` et `application/` n'importent jamais `express`, `pg`, `mongodb` ni `socket.io`.
 
 ```text
-quiz-arene/
-  package.json          workspaces npm : shared, back, front
-  AGENTS.md             consignes pour l'IA de code
-  docker-compose.yml    PostgreSQL, MongoDB, Adminer
-  db/init.sql           schéma et données de test
-  shared/
-    src/types.ts        types partagés : modèle, DTO, messages temps réel
-  back/
-    src/
-      server.ts         démarrage HTTP + WebSocket
-      app.ts            configuration d'Express
-      routes/           auth.ts, quizzes.ts, questions.ts, games.ts
-      services/         logique métier (score, parties)
-      db/               pg.ts, mongo.ts
-      realtime/         serveur WebSocket, salons de partie
-    test/
-  front/                application Vite + TypeScript
-    src/
-      api/              client HTTP typé
-      admin/            back-office
-      play/             front-office
+quiz-arena/
+  shared/src/types.ts             contrat partagé : modèle, corps de requêtes, événements Socket.IO
+  back/src/
+    domain/                       game.ts (règles d'une partie), errors.ts (AppError)
+    application/                  ports.ts (interfaces), auth.ts, quizzes.ts, games.ts (cas d'utilisation)
+    adapters/
+      http/                       app.ts (Express, Routers), validation.ts (Zod), openapi.ts (Swagger)
+      socket.ts                   Socket.IO
+      security.ts                 scrypt et JWT
+      storage/                    postgres.ts, mongo-results.ts, file-results.ts
+    config.ts                     variables d'environnement
+    main.ts                       racine de composition : choisit et branche les adaptateurs
+  back/test/game.test.ts          tests du domaine, sans base ni réseau
+  front/src/
+    ports.ts                      ce dont l'interface a besoin (Api, GameSocket)
+    adapters/http-api.ts          implémentation de Api avec fetch
+    composition.ts                racine de composition du front
+    session.svelte.ts             jeton de l'animateur
+    ui/                           composants Svelte
+  examples/websocket-natif/       la même idée avec le WebSocket natif, pour comparer
+  api-tests/                      tests manuels de l'API : bruno/ (collection Bruno) et quiz-arena.http (REST Client)
 ```
 
-Le dossier `shared/` est le cœur du travail en équipe : front et back importent les mêmes types. Si quelqu'un change un type, le compilateur signale immédiatement tout ce qui ne suit plus, des deux côtés.
+**Ce que l'architecture apporte, concrètement.** Passer l'historique de MongoDB à un fichier, c'est écrire un adaptateur de 25 lignes et changer `STORAGE=file` dans `back/.env` : ni le domaine, ni les routes, ni le front ne bougent. Les règles du jeu se testent en quelques lignes, sans base ni serveur.
 
-### Stack imposée et libertés
+## Choix techniques : les questions à se poser
 
-| Brique | Imposé | Libre |
+### Pourquoi PostgreSQL, MongoDB et des fichiers plats ?
+
+| Stockage | Ce qu'on y range | Pourquoi |
 | --- | --- | --- |
-| Langage | TypeScript en mode `strict`, aucun `any` explicite | — |
-| Back | Node.js LTS, Express 5, `pg`, `mongodb`, `ws` | Validation (Zod conseillé), JWT (`jose` conseillé) |
-| Front | Vite + TypeScript | Vanilla TS ou framework (React, Vue, Svelte) si tout le groupe le maîtrise |
-| Données | PostgreSQL et MongoDB via `docker-compose.yml` | ORM (Drizzle, Prisma) en bonus seulement : le SQL écrit à la main est attendu d'abord |
-| Qualité | ESLint ou Biome, `node:test` | Tests du front |
+| PostgreSQL | Comptes, quiz, questions | Données **reliées** (un quiz appartient à un compte, une question à un quiz) et **modifiées souvent**. Les clés étrangères et `ON DELETE CASCADE` garantissent la cohérence ; la contrainte `UNIQUE` empêche deux comptes avec le même e-mail. |
+| MongoDB | Historique des parties | Un résultat est un **bloc écrit une fois et relu en entier**, jamais modifié, dont la forme peut évoluer (ajouter les réponses détaillées, des statistiques) sans migration. C'est exactement un document. |
+| Fichier plat (JSON Lines) | Historique, à la place de MongoDB | Aucune installation, lisible à l'œil, suffisant pour un petit volume et un seul serveur. Limites : pas de requête ni d'index, lecture complète à chaque consultation, pas d'écriture concurrente depuis plusieurs serveurs. |
+
+La bonne question n'est pas « quelle base est la meilleure ? » mais « quelle forme ont mes données et comment je les lis ? ». Dans un vrai projet de cette taille, PostgreSQL seul suffirait (il stocke aussi du JSON avec `jsonb`) : MongoDB est là pour comparer les deux modèles sur un cas où le document a du sens.
+
+### Fichiers de fonctions ou classes ?
+
+Le projet suit une règle simple :
+
+* **Des fonctions** quand il n'y a pas d'état propre à protéger : les services (`createQuizService(repo)`) et les adaptateurs (`createPgQuizRepository(pool)`) sont des **fabriques** qui reçoivent leurs dépendances et renvoient un objet. Pas de `this` (donc pas de méthode qui perd son contexte quand on la passe en callback), et les dépendances sont visibles dans la signature.
+* **Une classe** quand un objet a un état qui évolue et des règles à faire respecter sur cet état : `Game` (statut, question courante, scores, joueurs ayant répondu). Les champs `private` empêchent de modifier les scores sans passer par `answer()`. `AppError` est aussi une classe, parce qu'on la reconnaît avec `instanceof`.
+
+Les deux approches sont valables ; ce qui compte est d'être cohérent dans un projet et de savoir justifier l'exception.
+
+### C'est quoi un `Router` Express ?
+
+Un `Router` est une **mini-application** : un groupe de routes avec ses propres middlewares, qu'on monte ensuite sous un préfixe.
+
+```ts
+const quizRouter = Router();
+quizRouter.use(requireAuth);           // s'applique à toutes les routes de ce Router
+quizRouter.get('/', listerMesQuiz);    // GET /api/quizzes
+quizRouter.get('/:id', lireUnQuiz);    // GET /api/quizzes/3
+app.use('/api/quizzes', quizRouter);   // le préfixe est donné une seule fois
+```
+
+Il sert à découper l'API par ressource (`auth`, `quizzes`, `questions`, `games`) et à protéger d'un coup tout un groupe de routes. Voir `back/src/adapters/http/app.ts`.
+
+### Socket.IO ou WebSocket natif ?
+
+Le projet utilise **Socket.IO**. Une partie est un groupe (une *room* par code de partie), le joueur attend une réponse à son action (pseudo déjà pris : un *accusé de réception*), les téléphones se déconnectent souvent (*reconnexion automatique*) et le Wi-Fi d'une école peut bloquer WebSocket (*repli en HTTP*). Socket.IO règle ces points sans code ; avec le WebSocket natif, il faudrait les écrire à la main. La comparaison détaillée et un exemple natif sont dans [examples/websocket-natif](examples/websocket-natif/README.md).
+
+### Validation et documentation
+
+Chaque entrée (corps HTTP, paramètre d'URL, événement Socket.IO) est validée par un schéma **Zod**. Les mêmes schémas produisent la documentation **Swagger** (`z.toJSONSchema`), servie sur http://localhost:3000/api/docs : changer un schéma met la documentation à jour.
 
 ## Modèle de données
-
-### PostgreSQL
-
-Le schéma complet et des données de test sont dans [db/init.sql](db/init.sql).
 
 ```mermaid
 erDiagram
   users ||--o{ quizzes : possede
   quizzes ||--o{ questions : contient
-  questions ||--|{ choices : propose
   users {
     int id PK
     text email
     text password_hash
-    text display_name
   }
   quizzes {
     int id PK
     int owner_id FK
     text title
-    text description
   }
   questions {
     int id PK
     int quiz_id FK
-    int position
     text text
-    int time_limit_s
-  }
-  choices {
-    int id PK
-    int question_id FK
-    text label
-    bool is_correct
+    text_array choices
+    int answer
   }
 ```
 
-### MongoDB : collection `games`
+Schéma et données de test : [db/init.sql](db/init.sql). Un résultat de partie, dans MongoDB (collection `results`) ou dans `data/results.jsonl` :
 
 ```json
-{
-  "code": "K7Q2ZP",
-  "quizId": 1,
-  "quizTitle": "Les bases du web",
-  "hostId": 1,
-  "startedAt": "2026-12-17T14:05:00Z",
-  "endedAt": "2026-12-17T14:12:30Z",
-  "questions": [{ "id": 3, "text": "Quel code HTTP signifie « ressource créée » ?" }],
-  "players": [{ "nickname": "Alice", "score": 2840 }],
-  "answers": [
-    { "questionId": 3, "nickname": "Alice", "choiceId": 11, "correct": true, "timeMs": 2150, "points": 946 }
-  ]
-}
+{ "code": "K7Q2ZP", "quizId": 1, "quizTitle": "Les bases du web", "hostId": 1,
+  "leaderboard": [{ "nickname": "Alice", "score": 3 }] }
 ```
 
 ## Contrat d'API
 
-Toutes les routes répondent en JSON. Les erreurs ont toujours la forme `{ "error": "message lisible" }`.
+Les erreurs ont toujours la forme `{ "error": "message lisible" }`. Documentation interactive : `/api/docs`. Chaque route a sa requête prête à lancer dans `api-tests/bruno` (Bruno) et `api-tests/quiz-arena.http` (REST Client).
 
-| Méthode | Route | Auth | Rôle | Succès |
-| --- | --- | --- | --- | --- |
-| POST | `/api/auth/register` | — | Créer un compte animateur | 201 |
-| POST | `/api/auth/login` | — | Obtenir un jeton `{ token }` | 200 |
-| GET | `/api/me` | JWT | Profil de l'animateur connecté | 200 |
-| GET | `/api/quizzes` | JWT | Mes quiz | 200 |
-| GET | `/api/quizzes/:id` | JWT | Un quiz avec ses questions et ses choix | 200 |
-| POST | `/api/quizzes` | JWT | Créer un quiz | 201 |
-| PATCH | `/api/quizzes/:id` | JWT | Modifier titre ou description | 200 |
-| PUT | `/api/quizzes/:id` | JWT | Remplacer le quiz entier, questions comprises | 200 |
-| DELETE | `/api/quizzes/:id` | JWT | Supprimer un quiz | 204 |
-| POST | `/api/quizzes/:id/questions` | JWT | Ajouter une question | 201 |
-| PATCH | `/api/questions/:id` | JWT | Modifier une question | 200 |
-| DELETE | `/api/questions/:id` | JWT | Supprimer une question | 204 |
-| POST | `/api/games` | JWT | Ouvrir une partie `{ quizId }` → `{ code }` | 201 |
-| GET | `/api/games/:code` | — | Vérifier qu'une partie existe et attend des joueurs | 200 / 404 |
-| GET | `/api/games` | JWT | Historique de mes parties (MongoDB) | 200 |
-| GET | `/api/health` | — | Supervision | 200 |
+| Méthode | Route | Rôle | Succès |
+| --- | --- | --- | --- |
+| POST | `/api/auth/register` | Créer un compte `{ email, password }` → `{ token, user }` | 201 |
+| POST | `/api/auth/login` | Se connecter → `{ token, user }` | 200 |
+| GET | `/api/quizzes` | Mes quiz | 200 |
+| POST | `/api/quizzes` | Créer un quiz `{ title }` | 201 |
+| GET | `/api/quizzes/:id` | Un quiz et ses questions | 200 |
+| PATCH | `/api/quizzes/:id` | Renommer `{ title }` (modification partielle) | 204 |
+| DELETE | `/api/quizzes/:id` | Supprimer | 204 |
+| POST | `/api/quizzes/:id/questions` | Ajouter `{ text, choices, answer }` | 201 |
+| PUT | `/api/questions/:id` | Remplacer entièrement une question | 204 |
+| DELETE | `/api/questions/:id` | Supprimer | 204 |
+| POST | `/api/games` | Ouvrir une partie `{ quizId }` → `{ code }` | 201 |
+| GET | `/api/games` | Historique de mes parties | 200 |
 
-Un animateur qui accède au quiz d'un autre reçoit **403**. Un quiz inexistant renvoie **404**. Un corps invalide renvoie **400** avec un message qui dit quel champ pose problème.
+Toutes les routes sauf `auth` demandent l'en-tête `Authorization: Bearer <jeton>`. Codes d'erreur : 400 (entrée invalide), 401 (jeton absent ou invalide), 403 (quiz d'un autre animateur), 404, 409 (e-mail déjà utilisé).
 
-## Protocole temps réel
+## Événements temps réel (Socket.IO)
 
-Une seule connexion WebSocket sur `/ws`. Chaque message est un objet JSON avec un champ `type`. Le protocole est défini une fois dans `shared/src/types.ts`, sous forme d'unions discriminées :
+Définis une fois dans `shared/src/types.ts`, ce qui type à la fois le serveur et le client :
 
 ```ts
-// shared/src/types.ts (extrait)
-export interface PublicQuestion {
-  id: number;
-  text: string;
-  timeLimitS: number;
-  choices: { id: number; label: string }[]; // jamais isCorrect ici !
+export interface ClientToServerEvents {
+  join: (data: { code: string; nickname: string }, ack: (res: Ack) => void) => void;
+  host: (data: { code: string; token: string }, ack: (res: Ack) => void) => void;
+  next: (ack: (res: Ack) => void) => void;          // animateur : question → réponse → question suivante → fin
+  answer: (choice: number, ack: (res: Ack) => void) => void;
 }
 
-export interface LeaderboardEntry { nickname: string; score: number }
-
-export type ClientMessage =
-  | { type: 'join'; code: string; nickname: string }
-  | { type: 'host:open'; code: string; token: string }
-  | { type: 'host:next' }
-  | { type: 'answer'; questionId: number; choiceId: number };
-
-export type ServerMessage =
-  | { type: 'joined'; code: string; quizTitle: string; players: string[] }
-  | { type: 'player-joined'; nickname: string }
-  | { type: 'player-left'; nickname: string }
-  | { type: 'question'; question: PublicQuestion; index: number; total: number; remainingMs: number }
-  | { type: 'answer-received' }
-  | { type: 'answer-count'; count: number; total: number } // pour l'animateur
-  | {
-      type: 'question-end';
-      correctChoiceId: number;
-      leaderboard: LeaderboardEntry[];
-      you?: { points: number; score: number; rank: number }; // pour chaque joueur
-      isLast: boolean;
-    }
-  | { type: 'game-end'; leaderboard: LeaderboardEntry[] }
-  | { type: 'error'; message: string };
+export interface ServerToClientEvents {
+  players: (nicknames: string[]) => void;
+  question: (question: PublicQuestion) => void;    // sans la bonne réponse
+  reveal: (data: { answer: number; leaderboard: LeaderboardEntry[] }) => void;
+  end: (leaderboard: LeaderboardEntry[]) => void;
+}
 ```
-
-Le serveur envoie le **temps restant** (`remainingMs`) plutôt qu'une heure de fin : l'horloge d'un téléphone peut avoir plusieurs secondes d'écart avec celle du serveur.
-
-Grâce au champ `type`, un `switch (message.type)` donne à TypeScript le type exact de chaque branche, et l'oubli d'un cas peut être détecté à la compilation.
-
-**Déroulé d'une partie**
 
 ```mermaid
 sequenceDiagram
   participant A as Animateur
   participant S as Serveur
   participant J as Joueurs
-  A->>S: POST /api/games { quizId }
-  S-->>A: 201 { code }
-  A->>S: WS host:open { code, token }
-  J->>S: WS join { code, nickname }
-  S-->>A: player-joined
-  A->>S: host:next
-  S-->>J: question (sans la bonne réponse)
+  A->>S: POST /api/games { quizId } → { code }
+  A->>S: host { code, token }
+  J->>S: join { code, nickname }
+  S-->>A: players
+  A->>S: next
+  S-->>J: question (sans la réponse)
   J->>S: answer
-  S-->>J: answer-received
-  Note over S: fin du temps ou tout le monde a répondu
-  S-->>J: question-end + classement
-  A->>S: host:next (… jusqu'à la dernière question)
-  S-->>J: game-end
-  S->>S: enregistre la partie dans MongoDB
+  A->>S: next
+  S-->>J: reveal (réponse + classement)
+  A->>S: next … jusqu'à la fin
+  S-->>J: end
+  S->>S: enregistre le résultat (MongoDB ou fichier)
 ```
 
-**Pièges à éviter, et à vérifier en recette**
-
-* La bonne réponse ne doit jamais partir vers le navigateur d'un joueur avant la fin de la question : elle serait lisible dans les outils de développement.
-* Le serveur calcule le temps de réponse lui-même : un horodatage envoyé par le client est falsifiable.
-* Un joueur ne répond qu'une fois par question, et pas après la fin du temps.
-* Deux joueurs ne peuvent pas prendre le même pseudo dans une partie.
-* Un message mal formé ne doit pas faire tomber le serveur : on le valide comme un corps de requête HTTP.
+**Points de sécurité à vérifier en recette :** la bonne réponse ne part jamais vers un joueur avant `reveal` ; seul l'animateur de la partie peut envoyer `next` ; chaque événement reçu est validé comme un corps HTTP.
 
 ## Jalons
 
-Chaque jalon correspond à la fin d'une journée et se vérifie en démonstration rapide au formateur.
-
 | Jalon | Fin du… | Livré |
 | --- | --- | --- |
-| J1 | Jour 1 | Monorepo sur GitHub, `main` protégée, `AGENTS.md`, TypeScript strict + linter. Types partagés écrits. Écrans du back-office et du front-office sur données simulées |
-| J2 | Jour 2 | Docker lancé, API CRUD des quiz et questions sur PostgreSQL, validation des entrées, back-office branché sur l'API |
-| J3 | Jour 3 | Comptes et JWT, quiz protégés par propriétaire. Une partie complète se joue en WebSocket. Parties enregistrées dans MongoDB |
-| J4 | Jour 4 midi | Tests de l'API et du calcul de score, issues de la recette croisée traitées, étiquette `v1.0` |
+| J1 | Jour 1 | Monorepo sur GitHub, `AGENTS.md`, TypeScript strict, ESLint + Prettier. Types partagés. Écrans Svelte sur une API simulée (un faux adaptateur de `Api`) |
+| J2 | Jour 2 | Docker, architecture hexagonale en place, CRUD des quiz et questions sur PostgreSQL, Zod et Swagger, front branché |
+| J3 | Jour 3 | Comptes et JWT, une partie complète en Socket.IO, historique dans MongoDB ou un fichier |
+| J4 | Jour 4 midi | Tests du domaine, issues de la recette croisée traitées, étiquette `v1.0` |
 
 ### Répartition conseillée dans un groupe de 4
 
 | Personne | Jour 1 | Jour 2 | Jour 3 | Jour 4 |
 | --- | --- | --- | --- | --- |
-| 1 | Types partagés, monorepo | Routes quiz | Auth et JWT | Tests API |
-| 2 | Écrans back-office | Câblage back-office | Écran animateur en direct | Historique, stats |
-| 3 | Écrans front-office | Routes questions | Serveur WebSocket | Robustesse temps réel |
-| 4 | Outillage, `AGENTS.md`, mock | Docker, `pg`, données de test | Écran joueur en direct, MongoDB | Recette, finitions |
-
-Chacun relit au moins une pull request d'un autre membre par demi-journée. Dans le groupe de 3, la personne 4 est répartie entre les autres.
+| 1 | Types partagés, monorepo | Ports, services, routes quiz | Auth et JWT | Tests |
+| 2 | Écrans back-office | Câblage back-office | Écran animateur en direct | Historique |
+| 3 | Écran joueur | Routes questions, Zod, Swagger | Adaptateur Socket.IO, domaine `Game` | Robustesse temps réel |
+| 4 | Outillage, `AGENTS.md`, faux adaptateur | Docker, adaptateurs PostgreSQL | Écran joueur en direct, MongoDB ou fichier | Recette, finitions |
 
 ## Travailler en équipe avec Git et l'IA
 
-**Flux Git**
-
 1. Une issue GitHub par fonctionnalité, reprenant son identifiant (A3, J2…).
-2. Une branche par issue : `feat/a3-edition-questions`, `fix/score-negatif`.
-3. Des commits courts au format `type(portée): message`, par exemple `feat(back): route PATCH des questions`.
-4. Une pull request relue par une autre personne avant la fusion. `main` est protégée : pas de push direct.
+2. Une branche par issue : `feat/a3-questions`, `fix/pseudo-en-double`.
+3. Des commits au format `type(portée): message`, par exemple `feat(back): route PUT des questions`.
+4. Une pull request relue par une autre personne avant la fusion. `main` est protégée.
 5. On récupère `main` souvent (`git pull --rebase`) pour limiter les conflits.
 
-**AGENTS.md minimal à compléter par le groupe**
-
-```markdown
-# Quiz Arène
-
-## Commandes
-- `docker compose up -d` : bases de données
-- `npm run dev` : back et front en mode développement
-- `npm test` : tests
-- `npm run lint` : linter
-
-## Conventions
-- TypeScript strict, pas de `any`.
-- Tous les types échangés entre front et back viennent de `shared/src/types.ts`.
-- SQL : requêtes paramétrées uniquement (`$1`, `$2`), jamais de concaténation.
-- Erreurs d'API : `{ "error": string }` avec le bon code HTTP.
-- Ne jamais envoyer `is_correct` au front-office.
-
-## Architecture
-(à compléter : rôle de chaque dossier)
-```
+Le fichier [AGENTS.md](AGENTS.md) de la solution de référence sert d'exemple : commandes, architecture et conventions que l'IA de code lit avant d'écrire.
 
 ## Livrables
 
 * Le dépôt GitHub avec l'étiquette `v1.0`, des issues et des pull requests relues.
-* Un `README.md` : lancement du projet en moins de 5 commandes, capture d'écran, choix techniques.
+* Un `README.md` : lancement en moins de 5 commandes, capture d'écran, choix techniques justifiés (voir les questions ci-dessus).
 * Le fichier `AGENTS.md` à jour.
 * Une démonstration de 10 minutes le jour 4.
 
@@ -323,34 +272,33 @@ Chacun relit au moins une pull request d'un autre membre par demi-journée. Dans
 
 | Critère | Points | Ce qui est vérifié |
 | --- | --- | --- |
-| Fonctionnalités obligatoires | 6 | A1 à A5 et J1 à J4 marchent en démonstration |
-| Qualité TypeScript | 3 | `strict`, aucun `any`, types partagés réellement utilisés des deux côtés |
-| API REST | 3 | Méthodes et codes HTTP justes, validation, erreurs cohérentes, contrat respecté |
+| Fonctionnalités | 6 | A1 à A6 et J1 à J3 marchent en démonstration |
+| Architecture | 3 | Domaine et application sans import technique, ports respectés, racine de composition |
+| TypeScript | 2 | `strict`, aucun `any`, types partagés utilisés des deux côtés |
+| API REST | 3 | Méthodes et codes HTTP justes, validation Zod, Swagger à jour |
 | Sécurité | 2 | Mots de passe hachés, JWT vérifié, 403 entre animateurs, SQL paramétré, réponse jamais divulguée |
-| Temps réel | 2 | Partie fluide à plusieurs, pas de plantage sur message invalide ou déconnexion |
-| Tests | 1 | `npm test` passe, le calcul du score est testé |
-| Travail en équipe | 2 | Branches, pull requests relues, commits lisibles, `AGENTS.md` utile |
-| Fonctionnalités attendues et bonus | 1 | A6, A7, J5, bonus |
+| Temps réel | 2 | Partie fluide à plusieurs, événements validés |
+| Qualité et équipe | 2 | ESLint et Prettier passent, tests du domaine, pull requests relues |
 | **Total** | **20** | |
 
 ## Bonus
 
-À choisir par les groupes en avance, le jour 4 au matin :
+Tout ce que la tranche verticale laisse de côté :
 
-* **Édition collaborative avec Yjs** : deux animateurs modifient le même quiz en même temps, chacun voit les changements de l'autre en direct (`yjs` + `y-websocket`).
-* **Nouveaux types de questions** : vrai ou faux, réponse numérique la plus proche, image.
-* **Mode équipes** : les joueurs choisissent une couleur, le classement additionne les scores par équipe.
-* **Statistiques** : agrégation MongoDB du taux de réussite par question et par quiz.
-* **Reprise de session** (J6) : un joueur qui recharge la page retrouve sa place et son score.
-* **Intégration continue** : GitHub Actions qui lance le linter, la compilation et les tests sur chaque pull request.
-* **Déploiement** : image Docker du back et du front, mise en ligne sur un hébergeur.
+* **Minuteur** par question, et score selon la vitesse (temps mesuré par le serveur, jamais envoyé par le client).
+* **Déconnexions** : un joueur qui recharge la page retrouve sa place ; l'animateur qui recharge retrouve la partie.
+* **Statistiques** : taux de réussite par question, avec une agrégation MongoDB.
+* **Réordonner** les questions, ajouter une description aux quiz.
+* **Édition collaborative** d'un quiz avec Yjs.
+* **Intégration continue** : GitHub Actions qui lance lint, typecheck et tests à chaque pull request.
+* **Déploiement** : images Docker du back et du front.
 
 ## Variantes du sujet
 
-Si un groupe préfère un autre thème, ces sujets réutilisent exactement la même architecture (CRUD + compte + salon temps réel + historique) :
+Ces sujets réutilisent exactement la même architecture (CRUD + compte + room temps réel + historique) :
 
-| Sujet | Back-office | Front-office temps réel |
+| Sujet | Back-office | Temps réel |
 | --- | --- | --- |
-| Sondages en direct | Créer des sondages | Voter, résultats qui s'animent |
-| Estimation agile | Créer des projets et des user stories | Chacun vote sa carte, révélation simultanée |
-| Rétrospective d'équipe | Créer des modèles de rétro | Post-its partagés, votes, regroupement |
+| Sondages en direct | Créer des sondages | Voter, résultats en direct |
+| Estimation agile | Créer des user stories | Chacun vote sa carte, révélation simultanée |
+| Rétrospective d'équipe | Créer des modèles de rétro | Post-its partagés, votes |

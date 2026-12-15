@@ -1,0 +1,23 @@
+meta {
+  name: Erreur 400 - corps invalide
+  type: http
+  seq: 13
+}
+
+post {
+  url: {{baseUrl}}/quizzes/1/questions
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "text": "Une seule réponse possible ?",
+    "choices": ["Oui"],
+    "answer": 0
+  }
+}
+
+assert {
+  res.status: eq 400
+}

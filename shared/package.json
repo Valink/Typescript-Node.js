@@ -1,5 +1,5 @@
 {
-  "name": "@quiz-arene/shared",
+  "name": "@quiz-arena/shared",
   "private": true,
   "type": "module",
   "exports": {

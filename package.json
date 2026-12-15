@@ -1,5 +1,5 @@
 {
-  "name": "quiz-arene",
+  "name": "quiz-arena",
   "private": true,
   "type": "module",
   "workspaces": [
@@ -13,16 +13,26 @@
     "start": "npm start -w back",
     "test": "npm test -w back",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "lint": "biome check .",
-    "format": "biome check --write ."
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "engines": {
     "node": ">=24"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.11",
+    "@eslint/js": "^10.0.1",
     "@types/node": "^24.19.5",
+    "@types/ws": "^8.18.2",
     "concurrently": "^10.1.0",
-    "typescript": "^7.0.2"
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-svelte": "^3.24.1",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.3",
+    "prettier-plugin-svelte": "^4.2.0",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.76.0",
+    "ws": "^8.23.2"
   }
 }

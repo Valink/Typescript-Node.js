@@ -1,0 +1,15 @@
+meta {
+  name: Supprimer le quiz
+  type: http
+  seq: 12
+}
+
+delete {
+  url: {{baseUrl}}/quizzes/{{quizId}}
+  body: none
+  auth: inherit
+}
+
+assert {
+  res.status: eq 204
+}

@@ -1,0 +1,23 @@
+meta {
+  name: Remplacer la question (PUT)
+  type: http
+  seq: 8
+}
+
+put {
+  url: {{baseUrl}}/questions/{{questionId}}
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "text": "Quelle méthode HTTP remplace une ressource ?",
+    "choices": ["PUT", "PATCH"],
+    "answer": 0
+  }
+}
+
+assert {
+  res.status: eq 204
+}

@@ -1,0 +1,13 @@
+auth {
+  mode: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+docs {
+  Tests manuels de l'API Quiz Arena. Lancez les requêtes dans l'ordre (ou « Run » sur la collection) :
+  « Se connecter » range le jeton dans la variable `token`, utilisée ensuite par toutes les requêtes.
+  Prérequis : `docker compose up -d` puis `npm run dev`.
+}

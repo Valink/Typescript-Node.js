@@ -1,15 +1,21 @@
 {
-  "name": "@quiz-arene/front",
+  "name": "@quiz-arena/front",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "svelte-check --tsconfig ./tsconfig.json"
   },
   "devDependencies": {
-    "@quiz-arene/shared": "*",
+    "@quiz-arena/shared": "*",
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@tailwindcss/vite": "^4.3.5",
+    "socket.io-client": "^4.8.4",
+    "svelte": "^5.61.0",
+    "svelte-check": "^4.8.0",
+    "tailwindcss": "^4.3.5",
     "vite": "^8.4.2"
   }
 }

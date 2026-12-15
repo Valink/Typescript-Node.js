@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Chat WebSocket natif</title>
+  </head>
+  <body>
+    <h1>Chat WebSocket natif</h1>
+    <form id="form"><input id="text" autocomplete="off" /> <button>Envoyer</button></form>
+    <ul id="messages"></ul>
+    <script>
+      // API standard du navigateur : aucune bibliothèque à charger.
+      const socket = new WebSocket(`ws://${location.host}`);
+      socket.addEventListener('message', (event) => {
+        const li = document.createElement('li');
+        li.textContent = event.data; // textContent : le message n'est jamais interprété comme du HTML
+        document.getElementById('messages').append(li);
+      });
+      document.getElementById('form').addEventListener('submit', (event) => {
+        event.preventDefault();
+        const input = document.getElementById('text');
+        socket.send(input.value); // du texte brut : à nous de choisir un format (JSON…) et de le valider
+        input.value = '';
+      });
+    </script>
+  </body>
+</html>

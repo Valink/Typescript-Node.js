@@ -1,0 +1,15 @@
+meta {
+  name: Mes quiz
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/quizzes
+  body: none
+  auth: inherit
+}
+
+assert {
+  res.status: eq 200
+}

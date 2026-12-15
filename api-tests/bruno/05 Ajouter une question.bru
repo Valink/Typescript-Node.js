@@ -1,0 +1,27 @@
+meta {
+  name: Ajouter une question
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/quizzes/{{quizId}}/questions
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "text": "Quelle méthode HTTP crée une ressource ?",
+    "choices": ["GET", "POST", "DELETE"],
+    "answer": 1
+  }
+}
+
+assert {
+  res.status: eq 201
+}
+
+script:post-response {
+  bru.setVar("questionId", res.body.id);
+}

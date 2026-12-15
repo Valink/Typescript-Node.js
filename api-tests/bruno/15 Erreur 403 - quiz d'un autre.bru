@@ -1,0 +1,19 @@
+meta {
+  name: Erreur 403 - quiz d'un autre
+  type: http
+  seq: 15
+}
+
+get {
+  url: {{baseUrl}}/quizzes/1
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{otherToken}}
+}
+
+assert {
+  res.status: eq 403
+}

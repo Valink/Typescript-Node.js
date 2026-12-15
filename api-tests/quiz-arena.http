@@ -1,0 +1,115 @@
+# Tests manuels de l'API Quiz Arena avec l'extension REST Client de VS Code (ou le client HTTP d'IntelliJ).
+# Cliquez sur « Send Request » au-dessus de chaque requête, dans l'ordre : les requêtes nommées (# @name)
+# gardent leur réponse, réutilisée plus bas avec {{nom.response.body.$.champ}} (ex. : le jeton de « login »).
+# Prérequis : docker compose up -d, puis npm run dev.
+
+@baseUrl = http://localhost:3000/api
+
+### Se connecter (compte de démonstration)
+# @name login
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "animateur@exemple.fr",
+  "password": "motdepasse"
+}
+
+### Créer un compte (e-mail aléatoire, sinon la deuxième fois répond 409)
+# @name register
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "email": "test-{{$timestamp}}@exemple.fr",
+  "password": "motdepasse"
+}
+
+### Mes quiz
+GET {{baseUrl}}/quizzes
+Authorization: Bearer {{login.response.body.$.token}}
+
+### Créer un quiz
+# @name createQuiz
+POST {{baseUrl}}/quizzes
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "title": "Quiz créé depuis REST Client"
+}
+
+### Ajouter une question
+# @name addQuestion
+POST {{baseUrl}}/quizzes/{{createQuiz.response.body.$.id}}/questions
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "text": "Quelle méthode HTTP crée une ressource ?",
+  "choices": ["GET", "POST", "DELETE"],
+  "answer": 1
+}
+
+### Lire le quiz et ses questions
+GET {{baseUrl}}/quizzes/{{createQuiz.response.body.$.id}}
+Authorization: Bearer {{login.response.body.$.token}}
+
+### Renommer le quiz (PATCH : modification partielle) → 204
+PATCH {{baseUrl}}/quizzes/{{createQuiz.response.body.$.id}}
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "title": "Quiz renommé"
+}
+
+### Remplacer la question (PUT : remplacement complet) → 204
+PUT {{baseUrl}}/questions/{{addQuestion.response.body.$.id}}
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "text": "Quelle méthode HTTP remplace une ressource ?",
+  "choices": ["PUT", "PATCH"],
+  "answer": 0
+}
+
+### Ouvrir une partie → { "code": "K7Q2ZP" }
+POST {{baseUrl}}/games
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "quizId": {{createQuiz.response.body.$.id}}
+}
+
+### Historique de mes parties
+GET {{baseUrl}}/games
+Authorization: Bearer {{login.response.body.$.token}}
+
+### Supprimer la question → 204
+DELETE {{baseUrl}}/questions/{{addQuestion.response.body.$.id}}
+Authorization: Bearer {{login.response.body.$.token}}
+
+### Supprimer le quiz → 204
+DELETE {{baseUrl}}/quizzes/{{createQuiz.response.body.$.id}}
+Authorization: Bearer {{login.response.body.$.token}}
+
+### Erreur 400 : un seul choix (Zod en demande au moins deux)
+POST {{baseUrl}}/quizzes/1/questions
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "text": "Une seule réponse possible ?",
+  "choices": ["Oui"],
+  "answer": 0
+}
+
+### Erreur 401 : sans jeton
+GET {{baseUrl}}/quizzes
+
+### Erreur 403 : le compte créé plus haut lit le quiz 1 du compte de démonstration
+GET {{baseUrl}}/quizzes/1
+Authorization: Bearer {{register.response.body.$.token}}

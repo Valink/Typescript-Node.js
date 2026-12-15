@@ -1,0 +1,5 @@
+package-lock.json
+**/dist
+data
+# Supports de cours rédigés à la main
+*.md

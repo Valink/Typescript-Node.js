@@ -1,0 +1,21 @@
+meta {
+  name: Renommer le quiz (PATCH)
+  type: http
+  seq: 7
+}
+
+patch {
+  url: {{baseUrl}}/quizzes/{{quizId}}
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "title": "Quiz renommé"
+  }
+}
+
+assert {
+  res.status: eq 204
+}

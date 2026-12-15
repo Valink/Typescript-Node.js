@@ -1,0 +1,32 @@
+meta {
+  name: Créer un compte
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/auth/register
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "email": "{{newEmail}}",
+    "password": "motdepasse"
+  }
+}
+
+assert {
+  res.status: eq 201
+}
+
+script:pre-request {
+  // Un e-mail différent à chaque essai, sinon la deuxième exécution répond 409
+  bru.setVar("newEmail", `test-${Date.now()}@exemple.fr`);
+}
+
+script:post-response {
+  // Jeton d'un autre animateur, pour vérifier le 403 plus bas
+  bru.setVar("otherToken", res.body.token);
+}

@@ -1,0 +1,25 @@
+meta {
+  name: Créer un quiz
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/quizzes
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "title": "Quiz créé depuis Bruno"
+  }
+}
+
+assert {
+  res.status: eq 201
+}
+
+script:post-response {
+  bru.setVar("quizId", res.body.id);
+}

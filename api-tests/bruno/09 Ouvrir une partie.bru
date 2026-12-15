@@ -1,0 +1,22 @@
+meta {
+  name: Ouvrir une partie
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/games
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "quizId": {{quizId}}
+  }
+}
+
+assert {
+  res.status: eq 201
+  res.body.code: isString
+}

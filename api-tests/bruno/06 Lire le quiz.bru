@@ -1,0 +1,16 @@
+meta {
+  name: Lire le quiz
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/quizzes/{{quizId}}
+  body: none
+  auth: inherit
+}
+
+assert {
+  res.status: eq 200
+  res.body.questions.length: eq 1
+}
